@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SISTEMA NORPAC</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .foto-preview { width: 60px; height: 45px; object-fit: cover; border-radius: 4px; }
+        #modal-vinculo, #modal-detalle, #modal-personal { backdrop-filter: blur(8px); }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
+        .status-select { background: #1e293b; color: #60a5fa; border: 1px solid #334155; padding: 4px; border-radius: 6px; font-size: 10px; font-weight: 800; text-transform: uppercase; width: 100%; }
+        
+        @media print {
+            body * { visibility: hidden; }
+            #area-impresion, #area-impresion * { visibility: visible; }
+            #area-impresion { position: absolute; left: 0; top: 0; width: 100%; color: black !important; background: white !important; }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-white font-sans min-h-screen pb-20">
+
+    <nav class="bg-slate-800 p-4 border-b border-slate-700 flex flex-wrap items-center gap-4 shadow-xl sticky top-0 z-50 no-print">
+        <div class="flex items-center border-r border-slate-700 pr-4 mr-2">
+            <h1 class="text-blue-500 font-black tracking-tighter italic text-xl">GRUPO AUTOMOTRIZ NORPAC</h1>
+        </div>
+        <div class="flex flex-wrap gap-4 flex-1">
+            <button onclick="verTab('recepcion')" class="hover:text-blue-400 font-bold uppercase text-[10px]">Recepción</button>
+            <button onclick="verTab('proceso')" class="hover:text-blue-400 font-bold uppercase text-[10px]">Patio <span id="count-patio" class="ml-1 bg-blue-600 px-2 rounded-full">0</span></button>
+            <button onclick="verTab('personal')" class="hover:text-orange-400 font-bold uppercase text-[10px]">Personal</button>
+            <button onclick="verTab('inventario')" class="hover:text-yellow-400 font-bold uppercase text-[10px]">Almacén</button>
+            <button onclick="verTab('historial')" class="hover:text-green-400 font-bold uppercase text-[10px]">Historial</button>
+        </div>
+    </nav>
+
+    <div class="container mx-auto p-4 lg:p-8 no-print">
+
+        <div id="recepcion" class="tab-content">
+            <div class="bg-slate-800 p-8 rounded-3xl max-w-lg mx-auto border border-slate-700 shadow-2xl">
+                <h2 class="text-2xl font-black mb-6 text-blue-400 uppercase italic tracking-tighter border-b border-slate-700 pb-2">Orden de Entrada</h2>
+                <div class="space-y-4">
+                    <input id="p-placa" type="text" placeholder="PLACAS / ECONÓMICO" class="w-full bg-slate-900 p-4 rounded-xl border border-slate-700 outline-none focus:border-blue-500 uppercase font-bold text-blue-400">
+                    <input id="p-auto" type="text" placeholder="VEHÍCULO" class="w-full bg-slate-900 p-4 rounded-xl border border-slate-700 outline-none focus:border-blue-500 uppercase font-semibold">
+                    <textarea id="p-falla" placeholder="FALLA REPORTADA..." class="w-full bg-slate-900 p-4 rounded-xl border border-slate-700 h-24 outline-none focus:border-blue-500"></textarea>
+                    <input type="file" id="p-fotos" multiple accept="image/*" class="text-[10px] text-slate-500 w-full cursor-pointer bg-slate-900 p-4 rounded-xl border border-dashed border-slate-700">
+                    <button onclick="nuevaOrden()" class="w-full bg-blue-600 hover:bg-blue-700 p-5 rounded-2xl font-black uppercase text-sm tracking-widest transition-all">Abrir Orden e Imprimir Ticket</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="personal" class="tab-content">
+            <div class="bg-slate-800 p-6 rounded-3xl border border-slate-700 max-w-2xl mx-auto">
+                <h2 class="text-xl font-black text-orange-500 mb-6 uppercase italic tracking-tighter">Gestión de Mecánicos</h2>
+                <div class="flex gap-2 mb-6">
+                    <input id="pers-nombre" type="text" placeholder="Nombre del Mecánico" class="flex-1 bg-slate-900 p-3 rounded-xl border border-slate-700 outline-none">
+                    <button onclick="agregarPersonal()" class="bg-orange-600 px-6 rounded-xl font-black uppercase text-xs">Añadir</button>
+                </div>
+                <div id="lista-personal-tabla" class="space-y-2"></div>
+            </div>
+        </div>
+
+        <div id="proceso" class="tab-content active">
+            <h2 class="text-2xl font-black mb-8 text-blue-400 uppercase italic tracking-tighter">Unidades en Proceso</h2>
+            <div id="lista-proceso" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+        </div>
+
+        <div id="inventario" class="tab-content">
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
+                <div class="lg:col-span-1 bg-slate-800 p-6 rounded-3xl border border-slate-700 shadow-2xl">
+                    <h2 class="text-xs font-black text-yellow-500 mb-6 uppercase italic tracking-widest">Nueva Refacción</h2>
+                    <div class="space-y-3">
+                        <input id="inv-nombre" type="text" placeholder="PIEZA" class="w-full bg-slate-900 p-3 rounded-xl border border-slate-700 outline-none text-sm">
+                        <input id="inv-cant" type="number" placeholder="STOCK" class="w-full bg-slate-900 p-3 rounded-xl border border-slate-700 outline-none text-sm text-yellow-500 font-bold">
+                        <button onclick="agregarAlInventario()" class="w-full bg-yellow-600 hover:bg-yellow-700 p-4 rounded-2xl font-black text-[10px] uppercase transition shadow-lg mt-2">Guardar</button>
+                    </div>
+                </div>
+                <div class="lg:col-span-3 bg-slate-800 p-6 rounded-3xl border border-slate-700 shadow-2xl">
+                    <input type="text" id="busqueda-inv" onkeyup="renderInventario()" placeholder=" Buscar refacción..." class="bg-slate-900 border border-slate-700 rounded-full px-4 py-2 text-xs w-full mb-4 outline-none">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-[11px]">
+                            <tbody id="res-inventario-tabla"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="historial" class="tab-content">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-black text-green-500 uppercase italic tracking-tighter">Bitácora de Salidas</h2>
+                <button onclick="limpiarHistorial()" class="bg-red-900/20 text-red-500 border border-red-900/30 px-4 py-2 rounded-full text-[10px] font-black uppercase">Limpiar Todo</button>
+            </div>
+            <div id="lista-historial" class="grid grid-cols-1 gap-4"></div>
+        </div>
+
+    </div>
+
+    <div id="area-impresion" class="hidden"></div>
+
+    <div id="modal-detalle" class="hidden fixed inset-0 bg-slate-950/90 z-[110] flex items-center justify-center p-4">
+        <div class="bg-slate-900 w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-slate-700 shadow-2xl">
+            <div id="detalle-contenido" class="p-8"></div>
+            <div class="px-8 pb-4">
+                <label class="text-[10px] font-black text-blue-500 uppercase tracking-widest mb-2 block">RECOMENDACIONES:</label>
+                <textarea id="obs-reporte" placeholder="Ej: Servicio de frenos concluido..." class="w-full bg-slate-800 border border-slate-700 rounded-xl p-4 text-xs text-white outline-none focus:border-blue-500 h-20"></textarea>
+            </div>
+            <div class="p-6 bg-slate-800 flex justify-between gap-4">
+                <button id="btn-imprimir-reporte" class="bg-green-600 px-6 py-3 rounded-xl font-black uppercase text-xs">Imprimir Reporte Salida</button>
+                <button onclick="cerrarDetalle()" class="bg-slate-700 px-6 py-3 rounded-xl font-black uppercase text-xs">Cerrar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-vinculo" class="hidden fixed inset-0 bg-slate-950/90 z-[100] flex items-center justify-center p-4">
+        <div class="bg-slate-800 w-full max-w-md rounded-3xl border border-blue-500/30 p-8 shadow-2xl text-center">
+            <h3 id="modal-titulo" class="text-xl font-black mb-4 uppercase italic">Vincular Pieza</h3>
+            <select id="sel-refaccion" class="w-full bg-slate-900 p-4 rounded-xl border border-slate-700 text-sm mb-4 outline-none"></select>
+            <input id="sel-cantidad" type="number" value="1" min="1" class="w-full bg-slate-900 p-4 rounded-xl border border-slate-700 text-lg mb-4 text-center font-black">
+            <div class="flex gap-3">
+                <button onclick="cerrarModal()" class="flex-1 bg-slate-700 p-4 rounded-xl font-bold uppercase text-xs">Cancelar</button>
+                <button onclick="confirmarVinculo()" class="flex-1 bg-blue-600 p-4 rounded-xl font-black uppercase text-xs">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let ordenes = JSON.parse(localStorage.getItem('np_ordenes')) || [];
+        let inventario = JSON.parse(localStorage.getItem('np_inv')) || [];
+        let historial = JSON.parse(localStorage.getItem('np_hist')) || [];
+        let personal = JSON.parse(localStorage.getItem('np_pers')) || [];
+        let ordenSeleccionadaID = null;
+
+        function save() {
+            localStorage.setItem('np_ordenes', JSON.stringify(ordenes));
+            localStorage.setItem('np_inv', JSON.stringify(inventario));
+            localStorage.setItem('np_hist', JSON.stringify(historial));
+            localStorage.setItem('np_pers', JSON.stringify(personal));
+            document.getElementById('count-patio').innerText = ordenes.length;
+        }
+
+        function verTab(id) {
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            if(id === 'personal') renderPersonal();
+            if(id === 'proceso') renderProceso();
+            if(id === 'inventario') renderInventario();
+            if(id === 'historial') renderHistorial();
+        }
+
+        // --- PERSONAL ---
+        function agregarPersonal() {
+            const nom = document.getElementById('pers-nombre').value;
+            if(!nom) return;
+            personal.push({ id: Date.now(), nombre: nom.toUpperCase() });
+            document.getElementById('pers-nombre').value = "";
+            save(); renderPersonal();
+        }
+
+        function renderPersonal() {
+            const div = document.getElementById('lista-personal-tabla');
+            div.innerHTML = personal.map(p => `
+                <div class="flex justify-between items-center bg-slate-900 p-4 rounded-xl border border-slate-700">
+                    <span class="font-black text-sm text-orange-400">${p.nombre}</span>
+                    <button onclick="eliminarPersonal(${p.id})" class="text-red-500 hover:text-red-300 text-xs uppercase font-black">Eliminar</button>
+                </div>
+            `).join('');
+        }
+        function eliminarPersonal(id) { personal = personal.filter(x => x.id !== id); save(); renderPersonal(); }
+
+        // --- TRABAJO REALIZADO (BITÁCORA DE PATIO) ---
+        function guardarTrabajoRealizado(id, texto) {
+            const o = ordenes.find(x => x.id === id);
+            o.trabajoRealizado = texto;
+            save();
+        }
+
+        function asignarResponsable(id, responsable) {
+            const o = ordenes.find(x => x.id === id);
+            o.responsable = responsable;
+            save();
+        }
+
+        // --- IMPRESIÓN ---
+        function ejecutarImpresion(html) {
+            const area = document.getElementById('area-impresion');
+            area.innerHTML = html;
+            area.classList.remove('hidden');
+            setTimeout(() => { window.print(); area.classList.add('hidden'); area.innerHTML = ''; }, 500);
+        }
+
+        function imprimirTicketEntrada(id) {
+            const o = ordenes.find(x => x.id === id) || historial.find(x => x.id === id);
+            const html = `
+                <div style="font-family: monospace; padding: 20px; color: black; max-width: 400px; margin: auto;">
+                    <h2 style="text-align:center; border-bottom: 2px solid black;">NORPAC GDL</h2>
+                    <p><b>ORDEN:</b> #ORD-${o.id}</p>
+                    <p><b>UNIDAD:</b> ${o.placa}</p>
+                    <p><b>VEHÍCULO:</b> ${o.auto}</p>
+                    <p><b>FALLA:</b> ${o.falla || 'N/A'}</p>
+                    <br><br><div style="border-top: 1px solid black; text-align:center;">FIRMA CLIENTE</div>
+                </div>`;
+            ejecutarImpresion(html);
+        }
+
+        function imprimirReporteSalida(id) {
+            const h = historial.find(x => x.id === id);
+            const obs = document.getElementById('obs-reporte').value;
+            const html = `
+                <div style="font-family: Arial; padding: 40px; color: black;">
+                    <h1>NORPAC - REPORTE DE SALIDA</h1>
+                    <hr>
+                    <p><b>UNIDAD:</b> ${h.placa} | <b>VEHÍCULO:</b> ${h.auto}</p>
+                    <p><b>FECHAS:</b> ${h.fechaIngreso} AL ${h.fechaEntrega}</p>
+                    <p><b>MECÁNICO RESPONSABLE:</b> ${h.responsable || 'NO ASIGNADO'}</p>
+                    <h3>TRABAJO REALIZADO:</h3>
+                    <p style="background:#f0f0f0; padding:10px;">${h.trabajoRealizado || 'Sin detalle de trabajo'}</p>
+                    <h3>REFACCIONES:</h3>
+                    <ul>${h.refAplicadas.map(r => `<li>${r}</li>`).join('') || '<li>Sin piezas</li>'}</ul>
+                    <h3>NOTAS TÉCNICAS:</h3>
+                    <p>${obs || 'Sin observaciones adicionales'}</p>
+                    <br><br>
+                    <div style="display:flex; justify-content:space-around; text-align:center;">
+                        <div style="border-top:1px solid black; width:150px;">Taller</div>
+                        <div style="border-top:1px solid black; width:150px;">Cliente</div>
+                    </div>
+                </div>`;
+            ejecutarImpresion(html);
+        }
+
+        // --- PROCESO ---
+        async function nuevaOrden() {
+            const placa = document.getElementById('p-placa').value;
+            if(!placa) return alert("Ingrese placa");
+            const files = document.getElementById('p-fotos').files;
+            const fotos = await Promise.all(Array.from(files).map(f => new Promise(res => {
+                const r = new FileReader();
+                r.onload = e => res(e.target.result);
+                r.readAsDataURL(f);
+            })));
+            const id = Date.now();
+            ordenes.push({ 
+                id, placa: placa.toUpperCase(), auto: document.getElementById('p-auto').value, 
+                falla: document.getElementById('p-falla').value, fotos, trabajoRealizado: "", 
+                responsable: "", refAplicadas: [], estado: 'EN PROCESO', fechaIngreso: new Date().toLocaleString()
+            });
+            save(); imprimirTicketEntrada(id); verTab('proceso');
+            ["p-placa", "p-auto", "p-falla", "p-fotos"].forEach(i => document.getElementById(i).value = "");
+        }
+
+        function renderProceso() {
+            const div = document.getElementById('lista-proceso');
+            div.innerHTML = ordenes.map(o => `
+                <div class="bg-slate-800 rounded-2xl border border-slate-700 shadow-xl p-4 space-y-3">
+                    <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+                        <h3 class="font-black text-xl text-blue-400 italic">${o.placa}</h3>
+                        <button onclick="finalizarOrden(${o.id})" class="bg-green-600 px-3 py-1 rounded-full text-[9px] font-black uppercase">Entregar</button>
+                    </div>
+
+                    <div>
+                        <label class="text-[8px] font-black text-slate-500 uppercase italic mb-1 block">Responsable Asignado:</label>
+                        <select onchange="asignarResponsable(${o.id}, this.value)" class="status-select !text-orange-400">
+                            <option value="">-- SELECCIONAR MECÁNICO --</option>
+                            ${personal.map(p => `<option value="${p.nombre}" ${o.responsable === p.nombre ? 'selected' : ''}>${p.nombre}</option>`).join('')}
+                        </select>
+                    </div>
+
+                    <select onchange="actualizarEstado(${o.id}, this.value)" class="status-select">
+                        <option ${o.estado === 'EN PROCESO' ? 'selected' : ''}>EN PROCESO</option>
+                        <option ${o.estado === 'TRABAJANDO' ? 'selected' : ''}>TRABAJANDO</option>
+                        <option ${o.estado === 'ESPERA DE REFACCIONES' ? 'selected' : ''}>ESPERA DE REFACCIONES</option>
+                    </select>
+
+                    <div>
+                        <label class="text-[8px] font-black text-slate-500 uppercase italic mb-1 block">Bitácora de Trabajo Realizado:</label>
+                        <textarea onkeyup="guardarTrabajoRealizado(${o.id}, this.value)" class="w-full bg-slate-900 border border-slate-700 rounded-xl p-2 text-[10px] h-16 outline-none focus:border-blue-500" placeholder="Escribe aquí el avance del trabajo...">${o.trabajoRealizado || ''}</textarea>
+                    </div>
+
+                    <div class="flex gap-1 overflow-x-auto py-1">
+                        ${o.fotos.map(f => `<img src="${f}" class="foto-preview">`).join('')}
+                    </div>
+
+                    <div class="bg-slate-900 p-2 rounded-xl border border-slate-700">
+                        <div class="flex justify-between items-center mb-1">
+                            <span class="text-[8px] text-slate-500 font-black uppercase italic">Piezas:</span>
+                            <button onclick="abrirFormularioVinculo(${o.id})" class="bg-yellow-600/10 text-yellow-400 px-2 py-0.5 rounded-full text-[8px] font-black border border-yellow-500/20">+ PIEZA</button>
+                        </div>
+                        <div class="space-y-0.5">
+                            ${o.refAplicadas.map(r => `<div class="text-[9px] text-green-400 font-bold leading-tight">• ${r}</div>`).join('') || '<p class="text-[8px] text-slate-700 italic">Sin piezas</p>'}
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // --- OTRAS FUNCIONES ---
+        function renderHistorial() {
+            const container = document.getElementById('lista-historial');
+            container.innerHTML = historial.map(h => `
+                <div onclick="verDetalleHistorial(${h.id})" class="bg-slate-800 p-4 rounded-xl border border-slate-700 flex justify-between items-center cursor-pointer hover:border-blue-500 transition">
+                    <div>
+                        <b class="text-blue-400 text-lg uppercase font-black italic">${h.placa}</b>
+                        <p class="text-[9px] text-slate-500 uppercase">Mecánico: ${h.responsable || 'No asignado'}</p>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-green-500 font-black uppercase text-[10px] italic">${h.refAplicadas.length} PIEZAS</div>
+                        <p class="text-[8px] text-slate-600 font-bold uppercase">${h.fechaEntrega}</p>
+                    </div>
+                </div>`).join('');
+        }
+
+        function verDetalleHistorial(id) {
+            const h = historial.find(x => x.id === id);
+            document.getElementById('detalle-contenido').innerHTML = `
+                <h2 class="text-3xl font-black text-blue-400 italic mb-2">${h.placa}</h2>
+                <p class="text-[10px] text-orange-400 font-black uppercase mb-4 tracking-widest italic">Responsable: ${h.responsable || 'NO ASIGNADO'}</p>
+                <div class="grid grid-cols-2 gap-4 text-xs mb-6 border-y border-slate-800 py-4">
+                    <p class="text-slate-400 uppercase">Ingreso: <br><span class="text-white">${h.fechaIngreso}</span></p>
+                    <p class="text-slate-400 uppercase">Salida: <br><span class="text-white">${h.fechaEntrega}</span></p>
+                </div>
+                <h4 class="text-[10px] font-black text-slate-500 uppercase mb-2">Detalle del Trabajo en Taller:</h4>
+                <div class="bg-slate-800 p-4 rounded-xl mb-6 text-xs italic text-slate-300 border border-slate-700">
+                    "${h.trabajoRealizado || 'Sin descripción detallada'}"
+                </div>
+                <h4 class="text-[10px] font-black text-slate-500 uppercase mb-2">Refacciones:</h4>
+                <div class="bg-black p-4 rounded-xl mb-6 border border-slate-800 text-[10px] text-green-400 font-bold">
+                    ${h.refAplicadas.map(r => `<p>• ${r}</p>`).join('') || 'Ninguna'}
+                </div>`;
+            document.getElementById('btn-imprimir-reporte').onclick = () => imprimirReporteSalida(h.id);
+            document.getElementById('modal-detalle').classList.remove('hidden');
+        }
+
+        function agregarAlInventario() {
+            const n = document.getElementById('inv-nombre').value;
+            const c = parseInt(document.getElementById('inv-cant').value);
+            if(!n || isNaN(c)) return;
+            const idx = inventario.findIndex(p => p.nombre.toUpperCase() === n.toUpperCase());
+            if(idx > -1) { inventario[idx].stock += c; } else { inventario.push({ id: Date.now(), nombre: n.toUpperCase(), stock: c }); }
+            save(); renderInventario(); document.getElementById('inv-nombre').value = ""; document.getElementById('inv-cant').value = "";
+        }
+
+        function renderInventario() {
+            const b = document.getElementById('busqueda-inv').value.toUpperCase();
+            document.getElementById('res-inventario-tabla').innerHTML = inventario.filter(p => p.nombre.toUpperCase().includes(b)).map(p => `
+                <tr class="border-b border-slate-700/50">
+                    <td class="p-3 uppercase font-black text-[11px]">${p.nombre}</td>
+                    <td class="p-3 text-center text-yellow-500 font-black text-lg">${p.stock}</td>
+                    <td class="p-3 text-right"><button onclick="eliminarPieza(${p.id})" class="text-red-500 opacity-30 hover:opacity-100 transition"><i class="fas fa-trash"></i></button></td>
+                </tr>`).join('');
+        }
+
+        function finalizarOrden(id) { if(!confirm("¿Desea entregar la unidad?")) return; const i = ordenes.findIndex(x => x.id === id); const o = ordenes.splice(i, 1)[0]; o.fechaEntrega = new Date().toLocaleString(); historial.unshift(o); save(); renderProceso(); }
+        function actualizarEstado(id, st) { const o = ordenes.find(x => x.id === id); o.estado = st; save(); renderProceso(); }
+        function cerrarDetalle() { document.getElementById('modal-detalle').classList.add('hidden'); }
+        function abrirFormularioVinculo(id) { ordenSeleccionadaID = id; document.getElementById('sel-refaccion').innerHTML = inventario.map(p => `<option value="${p.id}">${p.nombre} (Stock: ${p.stock})</option>`).join(''); document.getElementById('modal-vinculo').classList.remove('hidden'); }
+        function cerrarModal() { document.getElementById('modal-vinculo').classList.add('hidden'); }
+        function confirmarVinculo() { const pID = document.getElementById('sel-refaccion').value; const cant = parseInt(document.getElementById('sel-cantidad').value); const p = inventario.find(x => x.id == pID); if(cant > p.stock) return alert("Sin stock"); p.stock -= cant; ordenes.find(x => x.id === ordenSeleccionadaID).refAplicadas.push(`${cant}x ${p.nombre}`); save(); cerrarModal(); renderProceso(); }
+        function limpiarHistorial() { if(confirm("¿Limpiar todo el historial?")) { historial = []; save(); renderHistorial(); } }
+        function eliminarPieza(id) { if(confirm("¿Borrar pieza?")) { inventario = inventario.filter(x => x.id !== id); save(); renderInventario(); } }
+
+        save(); renderInventario(); renderProceso();
+    </script>
+</body>
+</html>
